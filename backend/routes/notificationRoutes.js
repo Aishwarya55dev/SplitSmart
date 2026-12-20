@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -6,10 +7,12 @@ const {
     getMemberNotifications
 } = require("../controllers/notificationController");
 
-// Create a notification
-router.post("/", createNotification);
+const protect = require("../middleware/authMiddleware");
 
-// Get notifications for a member
-router.get("/member/:memberId", getMemberNotifications);
+// Create notification
+router.post("/", protect, createNotification);
+
+// Get member notifications
+router.get("/member/:memberId", protect, getMemberNotifications);
 
 module.exports = router;

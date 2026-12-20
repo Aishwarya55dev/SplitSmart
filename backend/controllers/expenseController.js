@@ -78,7 +78,15 @@ const createExpense = async (req, res) => {
             });
         }
 
-        // 5. Check whether payer belongs to the group
+        // 5. Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can add expenses"
+            });
+        }
+
+        // 6. Check whether payer belongs to the group
         const payerExists = group.members.some(
             (member) => member._id.toString() === paidBy
         );
@@ -90,7 +98,7 @@ const createExpense = async (req, res) => {
             });
         }
 
-        // 6. Validate participants
+        // 7. Validate participants
         const memberIds = participants.map(
             (participant) => participant.memberId
         );
@@ -122,7 +130,7 @@ const createExpense = async (req, res) => {
             });
         }
 
-        // 7. Calculate participant shares
+        // 8. Calculate participant shares
         let expenseParticipants = [];
 
         if (splitType === "equal") {
@@ -177,7 +185,7 @@ const createExpense = async (req, res) => {
             }
         }
 
-        // 8. Save expense in database
+        // 9. Save expense in database
         const newExpense = new Expense({
             groupId,
             description: description.trim(),
@@ -189,7 +197,7 @@ const createExpense = async (req, res) => {
 
         const savedExpense = await newExpense.save();
 
-        // 9. Return amounts in rupees
+        // 10. Return amounts in rupees
         res.status(201).json({
             success: true,
             message: "Expense added successfully",
@@ -241,6 +249,14 @@ const getGroupExpenses = async (req, res) => {
             });
         }
 
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can view expenses"
+            });
+        }
+
         // Find all expenses for this group
         const expenses = await Expense.find({ groupId })
             .sort({ createdAt: -1 });
@@ -270,6 +286,5 @@ const getGroupExpenses = async (req, res) => {
         });
     }
 };
-
 
 module.exports = { createExpense, getGroupExpenses };

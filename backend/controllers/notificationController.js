@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const Notification = require("../models/Notification");
 const Group = require("../models/Group");
@@ -41,6 +42,14 @@ const createNotification = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Group not found"
+            });
+        }
+
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can create notifications"
             });
         }
 
@@ -92,8 +101,17 @@ const getMemberNotifications = async (req, res) => {
             });
         }
 
+        // Find groups owned by the logged-in user
+        const userGroups = await Group.find({
+            createdBy: req.user
+        }).select("_id");
+
+        const groupIds = userGroups.map((group) => group._id);
+
+        // Fetch notifications only from owned groups
         const notifications = await Notification.find({
-            recipientId: memberId
+            recipientId: memberId,
+            groupId: { $in: groupIds }
         }).sort({ createdAt: -1 });
 
         res.status(200).json({

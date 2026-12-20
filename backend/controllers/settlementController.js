@@ -1,21 +1,23 @@
 
+const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
+
 // Calculate group balances and suggested settlements
 const getGroupBalances = async (req, res) => {
     try {
         const { groupId } = req.params;
 
         // Validate group ID
-        if (!require("mongoose").Types.ObjectId.isValid(groupId)) {
+        if (!mongoose.Types.ObjectId.isValid(groupId)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid group ID"
             });
         }
 
-  // Find group
+        // Find group
         const group = await Group.findById(groupId);
 
         if (!group) {
@@ -25,14 +27,23 @@ const getGroupBalances = async (req, res) => {
             });
         }
 
-        // Get all group expenses
-const expenses = await Expense.find({ groupId });
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can view balances"
+            });
+        }
 
-// Get completed settlements only
-const completedSettlements = await Settlement.find({
-    groupId,
-    status: "completed"
-});
+        // Get all group expenses
+        const expenses = await Expense.find({ groupId });
+
+        // Get completed settlements only
+        const completedSettlements = await Settlement.find({
+            groupId,
+            status: "completed"
+        });
+
         // Initialize balances for every member
         const balances = {};
 
@@ -46,7 +57,6 @@ const completedSettlements = await Settlement.find({
 
         // Calculate net balances
         expenses.forEach((expense) => {
-
             // Credit the person who paid
             const payerId = expense.paidBy.toString();
 
@@ -60,20 +70,21 @@ const completedSettlements = await Settlement.find({
                     participant.sharePaise;
             });
         });
-// Adjust balances for completed settlements
-completedSettlements.forEach((settlement) => {
-    const fromId = settlement.from.toString();
-    const toId = settlement.to.toString();
 
-    balances[fromId].balancePaise += settlement.amountPaise;
-    balances[toId].balancePaise -= settlement.amountPaise;
-});
+        // Adjust balances for completed settlements
+        completedSettlements.forEach((settlement) => {
+            const fromId = settlement.from.toString();
+            const toId = settlement.to.toString();
+
+            balances[fromId].balancePaise += settlement.amountPaise;
+            balances[toId].balancePaise -= settlement.amountPaise;
+        });
+
         // Separate creditors and debtors
         const creditors = [];
         const debtors = [];
 
         Object.values(balances).forEach((member) => {
-
             if (member.balancePaise > 0) {
                 creditors.push({
                     ...member,
@@ -96,7 +107,6 @@ completedSettlements.forEach((settlement) => {
         let j = 0;
 
         while (i < debtors.length && j < creditors.length) {
-
             const amountPaise = Math.min(
                 debtors[i].remainingPaise,
                 creditors[j].remainingPaise
@@ -165,9 +175,9 @@ const createSettlement = async (req, res) => {
 
         // Validate IDs
         if (
-            !require("mongoose").Types.ObjectId.isValid(groupId) ||
-            !require("mongoose").Types.ObjectId.isValid(from) ||
-            !require("mongoose").Types.ObjectId.isValid(to)
+            !mongoose.Types.ObjectId.isValid(groupId) ||
+            !mongoose.Types.ObjectId.isValid(from) ||
+            !mongoose.Types.ObjectId.isValid(to)
         ) {
             return res.status(400).json({
                 success: false,
@@ -199,6 +209,14 @@ const createSettlement = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Group not found"
+            });
+        }
+
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can record settlements"
             });
         }
 
@@ -255,12 +273,13 @@ const createSettlement = async (req, res) => {
         });
     }
 };
+
 // Mark a settlement as completed
 const completeSettlement = async (req, res) => {
     try {
         const { settlementId } = req.params;
 
-        if (!require("mongoose").Types.ObjectId.isValid(settlementId)) {
+        if (!mongoose.Types.ObjectId.isValid(settlementId)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid settlement ID"
@@ -273,6 +292,24 @@ const completeSettlement = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Settlement not found"
+            });
+        }
+
+        // Find settlement's group
+        const group = await Group.findById(settlement.groupId);
+
+        if (!group) {
+            return res.status(404).json({
+                success: false,
+                message: "Group not found"
+            });
+        }
+
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can complete this settlement"
             });
         }
 
@@ -295,13 +332,14 @@ const completeSettlement = async (req, res) => {
         });
     }
 };
+
 // Get all settlements of a group
 const getGroupSettlements = async (req, res) => {
     try {
         const { groupId } = req.params;
 
         // Validate group ID
-        if (!require("mongoose").Types.ObjectId.isValid(groupId)) {
+        if (!mongoose.Types.ObjectId.isValid(groupId)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid group ID"
@@ -315,6 +353,14 @@ const getGroupSettlements = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Group not found"
+            });
+        }
+
+        // Check group ownership
+        if (!group.createdBy || group.createdBy.toString() !== req.user.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the group creator can view settlements"
             });
         }
 
@@ -342,7 +388,6 @@ const getGroupSettlements = async (req, res) => {
         });
     }
 };
-
 
 module.exports = {
     getGroupBalances,
