@@ -1,0 +1,47 @@
+
+:root {
+    --bg-page: #FFFFFF;
+    --bg-surface: #EFF4F6;
+    --bg-tint: #E2F1F3;
+
+    --primary: #258E97;
+    --primary-hover: #1D737B;
+    --accent-coral: #F2727D;
+    --accent-mint: #38B2AC;
+
+    --text-heading: #1F2429;
+    --text-body: #5C6B73;
+    --text-muted: #8A99A4;
+
+    font-family: Arial, sans-serif;
+    color: var(--text-body);
+    background: var(--bg-page);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+#root {
+    min-height: 100vh;
+}
